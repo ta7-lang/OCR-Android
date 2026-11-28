@@ -1,0 +1,45 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/ScreenTextOCR
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Распаковать проект
+        working-directory: .
+        run: |
+          unzip -q ScreenTextOCR.zip -d src
+          chmod +x src/ScreenTextOCR/gradlew
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Кеш языковых моделей
+        uses: actions/cache@v4
+        with:
+          path: src/ScreenTextOCR/tessdata-cache
+          key: tessdata-${{ hashFiles('ScreenTextOCR.zip') }}
+          restore-keys: tessdata-
+
+      - name: Тесты
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Сборка APK
+        run: ./gradlew --no-daemon assembleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScreenTextOCR-apk
+          path: src/ScreenTextOCR/app/build/outputs/apk/release/*.apk
